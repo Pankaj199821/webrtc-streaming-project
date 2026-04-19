@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Receiver</title>
+</head>
+
+<body>
+    <h2>Viewer (Receiver)</h2>
+    <video id="remoteVideo" autoplay playsinline style="width:100%"></video>
+
+    <script>
+    const ws = new WebSocket("ws://192.168.29.101:8080");        let pc = new RTCPeerConnection();
+
+        ws.onopen = () => ws.send(JSON.stringify({ type: "receiver" }));
+
+        pc.ontrack = (event) => {
+            document.getElementById("remoteVideo").srcObject = event.streams[0];
+        };
+
+        pc.onicecandidate = e => {
+            if (e.candidate) ws.send(JSON.stringify({ candidate: e.candidate }));
+        };
+
+        ws.onmessage = async (event) => {
+            const data = JSON.parse(event.data);
+
+            if (data.offer) {
+                await pc.setRemoteDescription(data.offer);
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                ws.send(JSON.stringify({ answer }));
+            }
+
+            if (data.candidate) {
+                await pc.addIceCandidate(data.candidate);
+            }
+        };
+    </script>
+</body>
+
+</html>
